@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="920" font-family="DejaVu Sans, sans-serif">
+<defs><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#06b6d4"/></marker></defs>
+<rect width="100%" height="100%" fill="#09090b"/>
+<style>.t{fill:#fafafa;font-size:17px;font-weight:600}.s{fill:#a1a1aa;font-size:13.5px}.d{fill:#71717a;font-size:13.5px}.m{fill:#06b6d4;font-family:DejaVu Sans Mono,monospace;font-size:13.5px}.h{fill:#fafafa;font-size:20px;font-weight:700}</style>
+<text x="60" y="56" class="h">LocalTorrent — two processes, no server</text>
+<text x="60" y="82" class="s">Python 3 standard library only: asyncio engine, Tkinter GUI, UDP multicast for discovery, TCP for data. Everything below is read from localtorrent/engine/.</text>
+<rect x="60" y="120" width="680" height="380" rx="12" fill="#0f1419" stroke="#0891b2"/>
+<text x="84" y="152" class="t" fill="#67e8f9">SEEDER — python -m localtorrent seed pack.ltorrent --port 6881</text>
+<rect x="84" y="172" width="632" height="54" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="100" y="198" class="t">Torrent  (bitfield = all True)</text>
+<text x="100" y="222" class="s">read_piece(i): maps the piece index to (file, offset) across the multi-file layout, reads 512 KiB in a worker thread</text>
+<rect x="84" y="240" width="632" height="102" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="100" y="266" class="t">PeerManager</text>
+<text x="100" y="290" class="s">≤ 30 peers · unchoke the first 4, choke the rest (every 10 s)</text>
+<text x="100" y="314" class="s">on Request(i, off, len) when not choking and piece held → read_piece → Piece(i, off, block)</text>
+<text x="100" y="338" class="d">a Request for a missing or unheld piece is dropped silently; a Piece for a piece we already have is discarded</text>
+<rect x="84" y="356" width="632" height="54" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="100" y="382" class="t">PiecePicker</text>
+<text x="100" y="406" class="s">availability counts from every peer Bitfield · nothing to request while every piece is held</text>
+<rect x="84" y="424" width="632" height="54" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="100" y="450" class="t">LocalDiscovery</text>
+<text x="100" y="474" class="s">binds UDP :6882, joins 239.255.255.250, announces each info_hash on a 5 s loop</text>
+<rect x="860" y="120" width="680" height="476" rx="12" fill="#0f1419" stroke="#0891b2"/>
+<text x="884" y="152" class="t" fill="#67e8f9">LEECHER — python -m localtorrent download pack.ltorrent --output out --port 6882</text>
+<rect x="884" y="172" width="632" height="126" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="900" y="198" class="t">PeerManager (download side)</text>
+<text x="900" y="222" class="s">piece_buffers[piece] · received_blocks_per_piece · 16 KiB block grid</text>
+<text x="900" y="246" class="s">when every block of a piece has arrived → write_piece(i, data) → SHA-256 → disk or re-request</text>
+<text x="900" y="270" class="s">after each Piece: _send_requests() tops the pipeline back up to 5 outstanding Requests</text>
+<rect x="884" y="312" width="632" height="102" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="900" y="338" class="t">PiecePicker — rarity-first</text>
+<text x="900" y="362" class="s">candidates = pieces the peer has, we lack, and at least one peer holds → sorted by count ascending</text>
+<text x="900" y="386" class="s">next unrequested 16 KiB block of the rarest piece; offsets stay "requested" until the piece completes or the peer drops</text>
+<rect x="884" y="428" width="632" height="78" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="900" y="454" class="t">Torrent.write_piece(i, data)</text>
+<text x="900" y="478" class="s">sha256(data) == pieces[i] → write into every file the piece overlaps (r+b, seek) · bitfield[i] = True</text>
+<text x="900" y="502" class="s">mismatch → False → buffers discarded, blocks re-requested from any peer</text>
+<rect x="884" y="520" width="632" height="54" rx="8" fill="#0e0e12" stroke="#27272a"/>
+<text x="900" y="546" class="t">LocalDiscovery</text>
+<text x="900" y="570" class="s">same group and port; a matched announce triggers connect_to_peer(ip, port), once per address</text>
+<path d="M740 466 C 800 466 800 466 860 466" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#ac)" marker-start="url(#ac)" fill="none"/>
+<text x="800" y="458" class="s" text-anchor="middle" fill="#67e8f9">announce</text>
+<text x="60" y="600" class="h">2 · Wire protocol — TCP, one socket per peer pair</text>
+<text x="60" y="626" class="s">Every message is [4-byte big-endian length][1-byte id][payload]; length 0 = keep-alive. The handshake is the only unframed message.</text>
+<text x="60" y="666" class="m">Handshake</text><text x="360" y="666" class="s">0x10 "LocalTorrent/1.0" · 8 reserved zero bytes · 32-byte raw SHA-256 info_hash · 20-byte peer_id "-LT1000-" + 12 hex</text>
+<text x="60" y="696" class="m">0x01 Bitfield</text><text x="360" y="696" class="s">⌈pieces/8⌉ bytes, MSB-first; sent right after the handshake if the peer holds anything</text>
+<text x="60" y="726" class="m">0x02 Have</text><text x="360" y="726" class="s">4 bytes: piece index · broadcast to every connected peer after a piece verifies</text>
+<text x="60" y="756" class="m">0x03 Request</text><text x="360" y="756" class="s">12 bytes: piece index, byte offset, length (16 384, or the piece's remainder)</text>
+<text x="60" y="786" class="m">0x04 Piece</text><text x="360" y="786" class="s">8-byte header (piece index, offset) + block bytes · answers a Request</text>
+<text x="60" y="816" class="m">0x07 Choke · 0x08 Unchoke</text><text x="360" y="816" class="s">empty payload · a choked leecher clears its pending requests and asks elsewhere</text>
+<text x="60" y="846" class="m">0x00 keep-alive</text><text x="360" y="846" class="s">length 0; never sent by this client, accepted on read and ignored</text>
+<text x="60" y="876" class="s">Not used</text><text x="360" y="876" class="s">0x05 Cancel, 0x06, Interested / NotInterested. Requests go out whenever the peer is unchoked.</text>
+<text x="60" y="906" class="s">Pipeline</text><text x="360" y="906" class="s">up to 5 outstanding Requests per peer (max_pending_requests = 5), one 16 KiB block each → ~80 KiB in flight per peer</text>
+</svg>

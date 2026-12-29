@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" font-family="DejaVu Sans, sans-serif">
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a1a1aa"/></marker>
+  <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4ade80"/></marker>
+  <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker>
+  <style>.t{fill:#fafafa;font-size:18px;font-weight:600}.s{fill:#a1a1aa;font-size:13px}.h{fill:#fafafa;font-size:22px;font-weight:700}.c{fill:#71717a;font-size:12px;font-family:DejaVu Sans Mono,monospace}</style>
+</defs>
+<rect width="100%" height="100%" fill="#09090b"/>
+<text x="60" y="56" class="h">Piece lifecycle on the downloading side</text>
+<text x="60" y="82" class="s">One 512 KiB piece = 32 blocks of 16 KiB (last piece of the torrent may be shorter). State is per block; a piece is only hashed once every block is present.</text>
+
+<!-- Pipeline strip -->
+<g>
+<text x="60" y="130" class="t">Request pipeline (per peer, depth 5)</text>
+<g fill="#0e0e12" stroke="#3f3f46">
+<rect x="60" y="148" width="160" height="70" rx="8"/><rect x="232" y="148" width="160" height="70" rx="8"/><rect x="404" y="148" width="160" height="70" rx="8"/><rect x="576" y="148" width="160" height="70" rx="8"/><rect x="748" y="148" width="160" height="70" rx="8"/>
+</g>
+<text x="140" y="176" class="s" text-anchor="middle">Request</text><text x="140" y="198" class="c" text-anchor="middle" fill="#67e8f9">piece 7 · off 0</text>
+<text x="312" y="176" class="s" text-anchor="middle">Request</text><text x="312" y="198" class="c" text-anchor="middle" fill="#67e8f9">piece 7 · off 16K</text>
+<text x="484" y="176" class="s" text-anchor="middle">Request</text><text x="484" y="198" class="c" text-anchor="middle" fill="#67e8f9">piece 7 · off 32K</text>
+<text x="656" y="176" class="s" text-anchor="middle">Request</text><text x="656" y="198" class="c" text-anchor="middle" fill="#67e8f9">piece 12 · off 0</text>
+<text x="828" y="176" class="s" text-anchor="middle">Request</text><text x="828" y="198" class="c" text-anchor="middle" fill="#67e8f9">piece 12 · off 16K</text>
+<text x="940" y="176" class="s">← oldest; each Piece received frees a slot,</text>
+<text x="940" y="196" class="s">_send_requests() refills it with the rarest block</text>
+</g>
+
+<!-- States -->
+<g>
+<!-- pending -->
+<rect x="60" y="300" width="300" height="120" rx="12" fill="#18181b" stroke="#3f3f46"/>
+<text x="210" y="336" class="t" text-anchor="middle">pending</text>
+<text x="210" y="362" class="s" text-anchor="middle">block never requested</text>
+<text x="210" y="384" class="s" text-anchor="middle">offset ∉ requested_blocks[piece]</text>
+<text x="210" y="404" class="c" text-anchor="middle">piece_counts[piece] &gt; 0 and peer has it</text>
+
+<!-- requested -->
+<rect x="460" y="300" width="300" height="120" rx="12" fill="#0c2743" stroke="#06b6d4"/>
+<text x="610" y="336" class="t" text-anchor="middle" fill="#67e8f9">requested</text>
+<text x="610" y="362" class="s" text-anchor="middle">in the peer's pending_requests</text>
+<text x="610" y="384" class="s" text-anchor="middle">offset ∈ requested_blocks[piece]</text>
+<text x="610" y="404" class="c" text-anchor="middle">sent as 0x03 Request(i, off, len)</text>
+
+<!-- downloading -->
+<rect x="860" y="300" width="300" height="120" rx="12" fill="#0c2743" stroke="#06b6d4"/>
+<text x="1010" y="336" class="t" text-anchor="middle" fill="#67e8f9">downloading</text>
+<text x="1010" y="362" class="s" text-anchor="middle">block landed in piece_buffers[piece]</text>
+<text x="1010" y="384" class="s" text-anchor="middle">received_blocks_per_piece ∪ {off}</text>
+<text x="1010" y="404" class="c" text-anchor="middle">0x04 Piece(i, off, data)</text>
+
+<!-- verifying -->
+<rect x="660" y="500" width="300" height="110" rx="12" fill="#18181b" stroke="#a1a1aa"/>
+<text x="810" y="534" class="t" text-anchor="middle">verifying</text>
+<text x="810" y="560" class="s" text-anchor="middle">all 32 blocks present → bytes(buf)</text>
+<text x="810" y="582" class="s" text-anchor="middle">sha256(data) == pieces[i]  (in a worker thread)</text>
+
+<!-- verified -->
+<rect x="1120" y="620" width="420" height="110" rx="12" fill="#052e16" stroke="#16a34a"/>
+<text x="1330" y="656" class="t" text-anchor="middle" fill="#4ade80">verified → on disk</text>
+<text x="1330" y="682" class="s" text-anchor="middle">written into each file the piece overlaps · bitfield[i] = True</text>
+<text x="1330" y="704" class="s" text-anchor="middle">0x02 Have(i) broadcast · buffers freed · requested_blocks[i] deleted</text>
+
+<!-- failed -->
+<rect x="60" y="620" width="420" height="110" rx="12" fill="#450a0a" stroke="#dc2626"/>
+<text x="270" y="656" class="t" text-anchor="middle" fill="#f87171">failed → re-requested</text>
+<text x="270" y="682" class="s" text-anchor="middle">nothing written · buffers and requested_blocks[i] discarded</text>
+<text x="270" y="704" class="s" text-anchor="middle">next _send_requests picks the piece again from any peer that has it</text>
+</g>
+
+<!-- Transitions -->
+<path d="M360 360 H458" stroke="#a1a1aa" stroke-width="2" marker-end="url(#a)" fill="none"/>
+<text x="409" y="350" class="c" text-anchor="middle" fill="#a1a1aa">get_next_block_request</text>
+<path d="M760 360 H858" stroke="#a1a1aa" stroke-width="2" marker-end="url(#a)" fill="none"/>
+<text x="809" y="350" class="c" text-anchor="middle" fill="#a1a1aa">Piece arrives</text>
+<path d="M1010 420 Q1010 470 900 498" stroke="#a1a1aa" stroke-width="2" marker-end="url(#a)" fill="none"/>
+<text x="1010" y="462" class="s">32 of 32 blocks</text>
+
+<path d="M900 610 L1140 660" stroke="#4ade80" stroke-width="2" marker-end="url(#g)" fill="none"/>
+<text x="1060" y="620" class="s" fill="#4ade80">hash matches</text>
+<path d="M660 610 L440 660" stroke="#f87171" stroke-width="2" marker-end="url(#r)" fill="none"/>
+<text x="500" y="620" class="s" fill="#f87171">hash mismatch</text>
+<path d="M270 620 Q180 500 210 422" stroke="#f87171" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#r)" fill="none"/>
+<text x="60" y="530" class="s" fill="#f87171">same piece, next pass</text>
+
+<!-- requested -> pending on choke / disconnect -->
+<path d="M610 300 Q610 250 210 298" stroke="#a1a1aa" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a)" fill="none"/>
+<text x="410" y="256" class="s" text-anchor="middle">peer Choke, disconnect or error → cancel_requested_block()</text>
+<text x="410" y="274" class="s" text-anchor="middle">pending requests return to the pool and go to another peer</text>
+</svg>
